@@ -2,33 +2,36 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Copiar código Pix</title>
+<title>Pix Farmácias Betel</title>
+<link rel="icon" href="icone.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<meta property="og:title" content="Toque aqui para copiar o código Pix">
+<meta property="og:title" content="Farmácias Betel: toque para copiar o código Pix">
 <meta property="og:description" content="Abra, toque em Copiar e cole no app do seu banco.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://diogenesmello87-droid.github.io/Farm-cia-Betel/">
-<meta property="og:image" content="https://diogenesmello87-droid.github.io/Farm-cia-Betel/previa.png">
+<meta property="og:image" content="https://diogenesmello87-droid.github.io/Farm-cia-Betel/previa-betel.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <style>
 @font-face{font-family:Hanken;src:url(fonte.woff2) format('woff2');font-weight:100 900}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:#fff;color:#06332e;font:18px/1.45 Hanken,system-ui,sans-serif}
-header{background:#32bcad;padding:36px 20px 32px}header>*,main{max-width:520px;margin-inline:auto}
+body{margin:0;background:#fff;color:#241a1a;font:18px/1.45 Hanken,system-ui,sans-serif}
+#marca{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px}#marca img{display:block;width:min(56vw,240px)}#marca b{color:#d42127;white-space:nowrap}
+header{background:#d42127;color:#fff;padding:28px 20px}header>*,main,#marca{max-width:520px;margin-inline:auto}
 #rot{margin:0;font-weight:600}h1{font-size:clamp(36px,13vw,60px);line-height:1.05;margin-block:6px 10px;overflow-wrap:anywhere}#quem{margin-block:0;font-size:20px;overflow-wrap:anywhere}
 main{padding:24px 20px 40px}
-button{width:100%;min-height:68px;padding:12px;border:0;border-radius:8px;background:#06332e;color:#fff;font:700 22px/1.2 Hanken,system-ui,sans-serif;cursor:pointer}
-button.ok{background:#0b7a3b}:focus-visible{outline:3px solid #ff7a00;outline-offset:3px}
+button{width:100%;min-height:68px;padding:12px;border:0;border-radius:8px;background:#d42127;color:#fff;font:700 22px/1.2 Hanken,system-ui,sans-serif;cursor:pointer}
+button.ok{background:#0b7a3b}:focus-visible{outline:3px solid #1b66d6;outline-offset:3px}
 #av{min-height:27px;margin:12px 0;font-weight:600}
 ol{padding-left:24px;margin:20px 0}li{padding:4px 0}
-#cod{padding:12px;border-radius:6px;background:#f1f4f4;font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#cod{padding:12px;border-radius:6px;background:#f7eeee;font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 small{font-size:15px}
 </style>
 </head>
 <body>
+<div id="marca"><img src="logo.png" alt="Farmácias Betel"><b>Loja 19</b></div>
 <header><p id="rot">Pagamento por Pix</p><h1 id="valor"></h1><p id="quem"></p></header>
 <main>
   <div id="bom" hidden>
