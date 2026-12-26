@@ -27,7 +27,7 @@ button.ok{background:#0b7a3b}:focus-visible{outline:3px solid #1b66d6;outline-of
 #av{min-height:27px;margin:12px 0;font-weight:600}
 ol{padding-left:24px;margin:20px 0}li{padding:4px 0}
 #cod{padding:12px;border-radius:6px;background:#f7eeee;font:13px/1.45 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
-small{font-size:15px}
+#zap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;margin-top:24px;padding:10px;border:2px solid #d42127;border-radius:8px;color:#b3181e;font-weight:700;text-align:center;text-decoration:none}#zap span{font-weight:500;color:#241a1a}
 </style>
 </head>
 <body>
@@ -41,6 +41,7 @@ small{font-size:15px}
     <div id="cod"></div>
   </div>
   <p id="ruim" hidden>Este link está incompleto. Peça para a loja enviar de novo.</p>
+  <a id="zap" href="https://wa.me/5584981456971">Falar com a farmácia no WhatsApp<span>(84) 98145-6971</span></a>
 </main>
 <noscript>Ative o JavaScript do navegador para copiar o código.</noscript>
 <script src="pix.js"></script>
@@ -52,6 +53,7 @@ function abrir(){
   try{p=lerPix(new TextDecoder().decode(Uint8Array.from(atob(location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))))}catch{p={erro:1}}
   $('bom').hidden=!!p.erro;$('ruim').hidden=!p.erro;
   $('valor').textContent=p.erro?'Link incompleto':p.valor||'Pix';$('quem').textContent=p.nome?'Para '+p.nome:'';$('cod').textContent=p.code||'';
+  $('zap').href='https://wa.me/5584981456971?text='+encodeURIComponent(p.erro?'Olá! O link do Pix não abriu. Pode enviar de novo?':'Olá! É sobre o Pix'+(p.valor?' de '+p.valor:'')+'.');
 }
 function antigo(){const t=document.createElement('textarea');t.value=p.code;t.readOnly=true;t.style.cssText='position:fixed;opacity:0;font-size:16px';document.body.append(t);t.select();t.setSelectionRange(0,p.code.length);const ok=document.execCommand('copy');t.remove();return ok}
 $('copiar').onclick=async()=>{
