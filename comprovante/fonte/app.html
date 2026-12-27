@@ -38,7 +38,7 @@ input{accent-color:#d42127}input[type=radio],input[type=checkbox]{width:20px;hei
 #papel{display:none}
 @media print{
   header,main{display:none}#papel{display:block}
-  #papel img{display:block;margin:0 auto 4mm;image-rendering:pixelated}
+  #papel img{display:block;margin:0 auto 4mm}
 }
 </style>
 <style id="pagina"></style>
@@ -86,7 +86,7 @@ async function lerPdf(f){
   const tarefa=pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false});
   try{const d=await tarefa.promise,r=[];
     for(let n=1;n<=d.numPages;n++){
-      const p=await d.getPage(n),b=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(1800/b.width,9000/b.height)}),[c,x]=tela(v.width,v.height);
+      const p=await d.getPage(n),b=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(2600/b.width,9000/b.height)}),[c,x]=tela(v.width,v.height);
       await p.render({canvasContext:x,viewport:v}).promise;c.folha=Math.min(b.width,b.height)>450;r.push(c);
     }
     return r;
@@ -119,19 +119,18 @@ function converter(o,larg,forca,curta,folha){
     const[d,k]=tela(l,h*l/w);k.drawImage(c,x,y,w,h,0,0,d.width,d.height);return[d,k];
   };
   const tudo={x:0,y:0,w:o.width,h:o.height};
-  const[c0,x0]=reduz(tudo,larg),b=areaUsada(pretoBranco(x0.getImageData(0,0,c0.width,c0.height).data,c0.width,c0.height,forca),c0.width,c0.height),e=o.width/larg;
+  const ler=(r,l)=>{const[c,x]=reduz(r,l);return{w:c.width,h:c.height,d:x.getImageData(0,0,c.width,c.height).data}};
+  const base=(r,l)=>{const i=ler(r,l),f=fundo(i.d,i.w,i.h);return{f,w:i.w,h:i.h,t:pretoBranco(i.d,i.w,i.h,f,i.w,i.h,forca)}};
+  const b0=base(tudo,larg),b=areaUsada(b0.t,b0.w,b0.h),e=o.width/larg;
   let area=tudo;
   if(b){const x=Math.max(0,(b.x-4)*e),y=Math.max(0,(b.y-4)*e);area={x,y,w:Math.min(o.width,(b.x+b.w+4)*e)-x,h:Math.min(o.height,(b.y+b.h+4)*e)-y}}
-  const pronto=l=>{
-    const[c,x]=reduz(area,l),t=pretoBranco(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,forca);
-    return{l,...(curta?encurtar(t,c.width,c.height,10):{t,h:c.height})};
-  };
-  let p=pronto(larg);
-  // Curto: mira 80 mm de comprimento, mas nunca menos de 48 mm de largura. Folha A4 já sai com letra pequena e não é reduzida.
-  if(curta&&!folha&&p.h>640&&larg>384)p=pronto(Math.max(384,Math.round(larg*640/p.h)));
-  const[c,x]=tela(larg,p.h),d=x.createImageData(p.l,p.h);
+  let m=base(area,larg);
+  // Curto: mira 80 mm de comprimento, mas nunca menos de 58 mm de largura. Folha A4 já sai com letra pequena e não é reduzida.
+  if(curta&&!folha&&larg>464){const h=encurtar(m.t,m.w,m.h,10).h;if(h>640)m=base(area,Math.max(464,Math.round(larg*640/h)))}
+  const g=ler(area,m.w*NITIDEZ),t=pretoBranco(g.d,g.w,g.h,m.f,m.w,m.h,forca),p=curta?encurtar(t,g.w,g.h,10*NITIDEZ):{t,h:g.h};
+  const[c,x]=tela(larg*NITIDEZ,p.h),d=x.createImageData(g.w,p.h);
   p.t.forEach((v,i)=>{d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v?0:255;d.data[i*4+3]=255});
-  x.putImageData(d,(larg-p.l)>>1,0);return c;
+  x.putImageData(d,(c.width-g.w)>>1,0);return c;
 }
 function refazer(i){
   const n=converter(girar(i.c,i.giro),pontos(mm()),+$('forca').value,curto(),i.c.folha);
@@ -154,7 +153,7 @@ function mostrar(){
 async function preparar(){
   const papel=mm(),util=pontos(papel)/8;let alto=0;
   const fotos=itens.filter(i=>i.sai).map(i=>{
-    const m=new Image();m.src=i.pronto.toDataURL('image/png');m.style.width=util+'mm';alto+=i.pronto.height/8+4;return m;
+    const m=new Image();m.src=i.pronto.toDataURL('image/png');m.style.width=util+'mm';alto+=i.pronto.height/8/NITIDEZ+4;return m;
   });
   // Página mais alta que larga: senão a impressora pode imprimir deitado.
   $('pagina').textContent=`@page{size:${papel}mm ${Math.ceil(Math.max(alto+1,papel+1))}mm;margin:0}`;
