@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Imprimir comprovante</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Bloqueia qualquer envio pela rede: o comprovante não sai do aparelho. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline' 'wasm-unsafe-eval';style-src 'unsafe-inline';img-src data: blob:;font-src data: blob:;form-action 'none';base-uri 'none'">
+<link rel="icon" href="{{icone}}">
+<style>
+@font-face{font-family:Hanken;src:url({{letra}}) format('woff2');font-weight:100 900}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:#fff;color:#241a1a;font:18px/1.45 Hanken,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:20px;padding:16px 24px;border-bottom:6px solid #d42127}
+header img{width:min(40vw,180px)}h1{margin:0;font-size:clamp(20px,3.4vw,28px);line-height:1.15}
+main{display:grid;grid-template-columns:340px 1fr;gap:32px;max-width:1100px;margin:auto;padding:24px}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+button,#soltar{font:700 18px/1.25 Hanken,system-ui,sans-serif;border-radius:8px;cursor:pointer}
+#soltar{display:block;padding:28px 16px;border:2px dashed #d42127;color:#b3181e;text-align:center}
+#soltar small{display:block;margin-top:6px;font-weight:500;font-size:16px;color:#241a1a}
+#soltar.em{background:#f7eeee}
+#arquivo{position:absolute;opacity:0;width:1px;height:1px}
+#av{margin:14px 0;min-height:26px;font-weight:600}#av.erro{color:#b3181e}
+fieldset{border:0;margin:0 0 20px;padding:0}legend,#tom label{padding:0;font-weight:700}
+fieldset label{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-right:24px}
+input{accent-color:#d42127}input[type=radio],input[type=checkbox]{width:20px;height:20px}
+#tom input{width:100%;height:36px;margin:0}#tom div{display:flex;justify-content:space-between;font-size:16px}
+#imprimir{width:100%;min-height:68px;margin-top:24px;border:0;background:#d42127;color:#fff;font-size:22px}
+#imprimir:disabled{background:#e6dede;color:#6b5d5d;cursor:default}
+#lista{display:flex;flex-wrap:wrap;align-items:flex-start;gap:24px;padding:24px;min-height:320px;border-radius:8px;background:#efe9e9}
+#vazio{margin:auto;text-align:center}
+.item{width:300px;max-width:100%}.item.fora canvas{opacity:.25}
+.item div{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.item label{display:flex;align-items:center;gap:8px;min-height:44px}
+.item button{min-height:44px;padding:0 16px;border:2px solid #d42127;background:#fff;color:#b3181e;font-size:16px}
+.item canvas{display:block;width:100%;background:#fff}
+:focus-visible,#arquivo:focus-visible+#soltar{outline:3px solid #1b66d6;outline-offset:3px}
+#papel{display:none}
+@media print{
+  header,main{display:none}#papel{display:block}
+  #papel img{display:block;margin:0 auto 4mm;image-rendering:pixelated}
+}
+</style>
+<style id="pagina"></style>
+</head>
+<body>
+<header><img src="{{logo}}" alt="Farmácias Betel"><h1>Imprimir comprovante</h1></header>
+<main>
+  <section>
+    <input id="arquivo" type="file" accept="application/pdf,image/*" multiple>
+    <label id="soltar" for="arquivo">Escolher PDF ou foto<small>Ou arraste o arquivo até aqui, ou cole com Ctrl+V</small></label>
+    <p id="av" role="status"></p>
+    <fieldset><legend>Largura do papel</legend>
+      <label><input type="radio" name="mm" value="80" checked>80 mm</label>
+      <label><input type="radio" name="mm" value="58">58 mm</label>
+    </fieldset>
+    <div id="tom"><label for="forca">Impressão</label><input id="forca" type="range" min="0" max="100" value="60"><div><span>Mais clara</span><span>Mais escura</span></div></div>
+    <button id="imprimir" type="button" disabled>Imprimir</button>
+  </section>
+  <section id="lista" aria-label="Prévia"><p id="vazio">A prévia do comprovante aparece aqui.</p></section>
+</main>
+<div id="papel"></div>
+<script>{{imagem.js}}</script>
+<script type="module">{{pdf.worker}}</script>
+<script type="module">{{pdf}}</script>
+<script type="module">
+const $=i=>document.getElementById(i),lista=$('lista'),vazio=$('vazio');
+let itens=[],vez=0;
+const mm=()=>+document.querySelector('[name=mm]:checked').value;
+const avisar=(t,erro)=>{$('av').textContent=t;$('av').classList.toggle('erro',!!erro)};
+function tela(l,a){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(l));c.height=Math.max(1,Math.round(a));const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';return[c,x]}
+
+async function lerFoto(f){
+  const u=URL.createObjectURL(f);
+  try{const i=new Image();i.src=u;await i.decode();
+    const e=Math.min(1,2400/i.naturalWidth,9000/i.naturalHeight),[c,x]=tela(i.naturalWidth*e,i.naturalHeight*e);
+    x.drawImage(i,0,0,c.width,c.height);return[c];
+  }finally{URL.revokeObjectURL(u)}
+}
+async function lerPdf(f){
+  const tarefa=pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false});
+  try{const d=await tarefa.promise,r=[];
+    for(let n=1;n<=d.numPages;n++){
+      const p=await d.getPage(n),b=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(1800/b.width,9000/b.height)}),[c,x]=tela(v.width,v.height);
+      await p.render({canvasContext:x,viewport:v}).promise;r.push(c);
+    }
+    return r;
+  }finally{tarefa.destroy()}
+}
+async function abrir(arquivos){
+  arquivos=[...arquivos];if(!arquivos.length)return;
+  const minha=++vez;itens=[];mostrar();avisar('Abrindo…');
+  const novos=[],falhas=[];
+  for(const f of arquivos){
+    try{
+      const pdf=new TextDecoder('latin1').decode(await f.slice(0,1024).arrayBuffer()).includes('%PDF-');
+      for(const c of await(pdf?lerPdf:lerFoto)(f))novos.push({c,giro:0,sai:true});
+    }catch(e){falhas.push(e?.name==='PasswordException'?`${f.name}: este PDF tem senha. Tire uma foto da tela com o PDF aberto e use a foto.`:`${f.name}: não consegui abrir. Use PDF, JPG ou PNG.`)}
+  }
+  if(minha!==vez)return;
+  itens=novos;mostrar();
+  avisar(falhas.length?falhas.join(' '):'Confira a prévia e imprima.',falhas.length);
+}
+function girar(c,g){
+  if(!g)return c;const deitado=g%2,[d,x]=tela(deitado?c.height:c.width,deitado?c.width:c.height);
+  x.translate(d.width/2,d.height/2);x.rotate(g*Math.PI/2);x.drawImage(c,-c.width/2,-c.height/2);return d;
+}
+function converter(o,larg,forca){
+  // Primeiro acha onde há conteúdo; depois recorta e ajusta à largura do papel.
+  const reduz=(r,l)=>{
+    // Reduz pela metade várias vezes para não perder traços finos.
+    let c=o,{x,y,w,h}=r;
+    while(w>l*2){const[d,k]=tela(w/2,h/2);k.drawImage(c,x,y,w,h,0,0,d.width,d.height);c=d;x=y=0;w=d.width;h=d.height}
+    const[d,k]=tela(l,h*l/w);k.drawImage(c,x,y,w,h,0,0,d.width,d.height);return[d,k];
+  };
+  const tudo={x:0,y:0,w:o.width,h:o.height};
+  let[c,x]=reduz(tudo,larg),d=x.getImageData(0,0,c.width,c.height);
+  const b=areaUsada(pretoBranco(d.data,c.width,c.height,forca),c.width,c.height),e=o.width/larg;
+  if(b){
+    const x0=Math.max(0,(b.x-4)*e),y0=Math.max(0,(b.y-4)*e);
+    [c,x]=reduz({x:x0,y:y0,w:Math.min(o.width,(b.x+b.w+4)*e)-x0,h:Math.min(o.height,(b.y+b.h+4)*e)-y0},larg);d=x.getImageData(0,0,c.width,c.height);
+  }
+  const t=pretoBranco(d.data,c.width,c.height,forca);
+  for(let i=0;i<t.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=t[i]?0:255;d.data[i*4+3]=255}
+  x.putImageData(d,0,0);return c;
+}
+function refazer(i){
+  const n=converter(girar(i.c,i.giro),pontos(mm()),+$('forca').value);
+  n.setAttribute('role','img');n.setAttribute('aria-label','Prévia da impressão');
+  i.pronto.replaceWith(n);i.pronto=n;
+}
+const botao=()=>{$('imprimir').disabled=!itens.some(i=>i.sai)};
+function mostrar(){
+  lista.replaceChildren(...(itens.length?[]:[vazio]));
+  itens.forEach((i,n)=>{
+    const q=document.createElement('div'),l=document.createElement('div'),r=document.createElement('label'),s=document.createElement('input'),g=document.createElement('button');
+    q.className='item';s.type='checkbox';s.checked=i.sai;r.append(s,itens.length>1?`Imprimir ${n+1} de ${itens.length}`:'Imprimir');
+    g.type='button';g.textContent='Girar';
+    s.onchange=()=>{i.sai=s.checked;q.classList.toggle('fora',!i.sai);botao()};
+    g.onclick=()=>{i.giro=(i.giro+1)%4;refazer(i)};
+    i.pronto=document.createElement('canvas');l.append(r,g);q.append(l,i.pronto);lista.append(q);refazer(i);
+  });
+  botao();
+}
+async function preparar(){
+  const papel=mm(),util=pontos(papel)/8;let alto=0;
+  const fotos=itens.filter(i=>i.sai).map(i=>{
+    const m=new Image();m.src=i.pronto.toDataURL('image/png');m.style.width=util+'mm';alto+=i.pronto.height/8+4;return m;
+  });
+  // Página mais alta que larga: senão a impressora pode imprimir deitado.
+  $('pagina').textContent=`@page{size:${papel}mm ${Math.ceil(Math.max(alto+1,papel+1))}mm;margin:0}`;
+  $('papel').replaceChildren(...fotos);await Promise.all(fotos.map(f=>f.decode()));
+}
+$('imprimir').onclick=async()=>{await preparar();print()};
+$('arquivo').onchange=e=>{abrir(e.target.files).catch(()=>avisar('Não consegui abrir o arquivo.',1));e.target.value=''};
+addEventListener('paste',e=>{const f=e.clipboardData.files;if(f.length){e.preventDefault();abrir(f)}else avisar('O que você copiou não é imagem nem PDF.',1)});
+addEventListener('dragover',e=>{e.preventDefault();$('soltar').classList.add('em')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('soltar').classList.remove('em')});
+addEventListener('drop',e=>{e.preventDefault();$('soltar').classList.remove('em');abrir(e.dataTransfer.files)});
+let espera;$('forca').oninput=()=>{clearTimeout(espera);espera=setTimeout(()=>{itens.forEach(refazer);guardar()},120)};
+const guardar=()=>{try{localStorage.comprovante=JSON.stringify({mm:mm(),forca:$('forca').value})}catch{}};
+try{const g=JSON.parse(localStorage.comprovante);document.querySelector(`[name=mm][value="${+g.mm}"]`).checked=true;$('forca').value=g.forca}catch{}
+document.querySelectorAll('[name=mm]').forEach(r=>r.onchange=()=>{itens.forEach(refazer);guardar()});
+</script>
+</body>
+</html>
