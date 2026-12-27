@@ -54,6 +54,10 @@ input{accent-color:#d42127}input[type=radio],input[type=checkbox]{width:20px;hei
       <label><input type="radio" name="mm" value="80" checked>80 mm</label>
       <label><input type="radio" name="mm" value="58">58 mm</label>
     </fieldset>
+    <fieldset><legend>Tamanho</legend>
+      <label><input type="radio" name="tam" value="curto" checked>Curto</label>
+      <label><input type="radio" name="tam" value="inteiro">Inteiro</label>
+    </fieldset>
     <div id="tom"><label for="forca">Impressão</label><input id="forca" type="range" min="0" max="100" value="60"><div><span>Mais clara</span><span>Mais escura</span></div></div>
     <button id="imprimir" type="button" disabled>Imprimir</button>
   </section>
@@ -93,7 +97,18 @@ function areaUsada(t,w,h){
   const a=lin.findIndex(v=>v>2),b=lin.findLastIndex(v=>v>2),c=col.findIndex(v=>v>2),d=col.findLastIndex(v=>v>2);
   return a<0||c<0?null:{x:c,y:a,w:d-c+1,h:b-a+1};
 }
-if(typeof module!=='undefined')module.exports={pontos,pretoBranco,areaUsada};
+/* Encurta os espaços vazios entre as linhas. Só remove linhas sem nenhuma tinta. */
+function encurtar(t,w,h,maximo){
+  const ficam=[];
+  for(let y=0,v=0;y<h;y++){
+    v=t.subarray(y*w,y*w+w).includes(1)?0:v+1;
+    if(v<=maximo)ficam.push(y);
+  }
+  const r=new Uint8Array(w*ficam.length);
+  ficam.forEach((y,i)=>r.set(t.subarray(y*w,y*w+w),i*w));
+  return{t:r,h:ficam.length};
+}
+if(typeof module!=='undefined')module.exports={pontos,pretoBranco,areaUsada,encurtar};
 </script>
 <script type="module">/**
  * @licstart The following is the entire license notice for the
@@ -141,6 +156,7 @@ if(typeof module!=='undefined')module.exports={pontos,pretoBranco,areaUsada};
 const $=i=>document.getElementById(i),lista=$('lista'),vazio=$('vazio');
 let itens=[],vez=0;
 const mm=()=>+document.querySelector('[name=mm]:checked').value;
+const curto=()=>document.querySelector('[name=tam]:checked').value==='curto';
 const avisar=(t,erro)=>{$('av').textContent=t;$('av').classList.toggle('erro',!!erro)};
 function tela(l,a){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(l));c.height=Math.max(1,Math.round(a));const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';return[c,x]}
 
@@ -156,7 +172,7 @@ async function lerPdf(f){
   try{const d=await tarefa.promise,r=[];
     for(let n=1;n<=d.numPages;n++){
       const p=await d.getPage(n),b=p.getViewport({scale:1}),v=p.getViewport({scale:Math.min(1800/b.width,9000/b.height)}),[c,x]=tela(v.width,v.height);
-      await p.render({canvasContext:x,viewport:v}).promise;r.push(c);
+      await p.render({canvasContext:x,viewport:v}).promise;c.folha=Math.min(b.width,b.height)>450;r.push(c);
     }
     return r;
   }finally{tarefa.destroy()}
@@ -179,7 +195,7 @@ function girar(c,g){
   if(!g)return c;const deitado=g%2,[d,x]=tela(deitado?c.height:c.width,deitado?c.width:c.height);
   x.translate(d.width/2,d.height/2);x.rotate(g*Math.PI/2);x.drawImage(c,-c.width/2,-c.height/2);return d;
 }
-function converter(o,larg,forca){
+function converter(o,larg,forca,curta,folha){
   // Primeiro acha onde há conteúdo; depois recorta e ajusta à largura do papel.
   const reduz=(r,l)=>{
     // Reduz pela metade várias vezes para não perder traços finos.
@@ -188,18 +204,22 @@ function converter(o,larg,forca){
     const[d,k]=tela(l,h*l/w);k.drawImage(c,x,y,w,h,0,0,d.width,d.height);return[d,k];
   };
   const tudo={x:0,y:0,w:o.width,h:o.height};
-  let[c,x]=reduz(tudo,larg),d=x.getImageData(0,0,c.width,c.height);
-  const b=areaUsada(pretoBranco(d.data,c.width,c.height,forca),c.width,c.height),e=o.width/larg;
-  if(b){
-    const x0=Math.max(0,(b.x-4)*e),y0=Math.max(0,(b.y-4)*e);
-    [c,x]=reduz({x:x0,y:y0,w:Math.min(o.width,(b.x+b.w+4)*e)-x0,h:Math.min(o.height,(b.y+b.h+4)*e)-y0},larg);d=x.getImageData(0,0,c.width,c.height);
-  }
-  const t=pretoBranco(d.data,c.width,c.height,forca);
-  for(let i=0;i<t.length;i++){d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=t[i]?0:255;d.data[i*4+3]=255}
-  x.putImageData(d,0,0);return c;
+  const[c0,x0]=reduz(tudo,larg),b=areaUsada(pretoBranco(x0.getImageData(0,0,c0.width,c0.height).data,c0.width,c0.height,forca),c0.width,c0.height),e=o.width/larg;
+  let area=tudo;
+  if(b){const x=Math.max(0,(b.x-4)*e),y=Math.max(0,(b.y-4)*e);area={x,y,w:Math.min(o.width,(b.x+b.w+4)*e)-x,h:Math.min(o.height,(b.y+b.h+4)*e)-y}}
+  const pronto=l=>{
+    const[c,x]=reduz(area,l),t=pretoBranco(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,forca);
+    return{l,...(curta?encurtar(t,c.width,c.height,10):{t,h:c.height})};
+  };
+  let p=pronto(larg);
+  // Curto: mira 80 mm de comprimento, mas nunca menos de 48 mm de largura. Folha A4 já sai com letra pequena e não é reduzida.
+  if(curta&&!folha&&p.h>640&&larg>384)p=pronto(Math.max(384,Math.round(larg*640/p.h)));
+  const[c,x]=tela(larg,p.h),d=x.createImageData(p.l,p.h);
+  p.t.forEach((v,i)=>{d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=v?0:255;d.data[i*4+3]=255});
+  x.putImageData(d,(larg-p.l)>>1,0);return c;
 }
 function refazer(i){
-  const n=converter(girar(i.c,i.giro),pontos(mm()),+$('forca').value);
+  const n=converter(girar(i.c,i.giro),pontos(mm()),+$('forca').value,curto(),i.c.folha);
   n.setAttribute('role','img');n.setAttribute('aria-label','Prévia da impressão');
   i.pronto.replaceWith(n);i.pronto=n;
 }
@@ -232,9 +252,9 @@ addEventListener('dragover',e=>{e.preventDefault();$('soltar').classList.add('em
 addEventListener('dragleave',e=>{if(!e.relatedTarget)$('soltar').classList.remove('em')});
 addEventListener('drop',e=>{e.preventDefault();$('soltar').classList.remove('em');abrir(e.dataTransfer.files)});
 let espera;$('forca').oninput=()=>{clearTimeout(espera);espera=setTimeout(()=>{itens.forEach(refazer);guardar()},120)};
-const guardar=()=>{try{localStorage.comprovante=JSON.stringify({mm:mm(),forca:$('forca').value})}catch{}};
-try{const g=JSON.parse(localStorage.comprovante);document.querySelector(`[name=mm][value="${+g.mm}"]`).checked=true;$('forca').value=g.forca}catch{}
-document.querySelectorAll('[name=mm]').forEach(r=>r.onchange=()=>{itens.forEach(refazer);guardar()});
+const guardar=()=>{try{localStorage.comprovante=JSON.stringify({mm:mm(),curto:curto(),forca:$('forca').value})}catch{}};
+try{const g=JSON.parse(localStorage.comprovante);document.querySelector(`[name=mm][value="${+g.mm}"]`).checked=true;$('forca').value=g.forca;if(g.curto===false)document.querySelector('[value=inteiro]').checked=true}catch{}
+document.querySelectorAll('[type=radio]').forEach(r=>r.onchange=()=>{itens.forEach(refazer);guardar()});
 </script>
 </body>
 </html>

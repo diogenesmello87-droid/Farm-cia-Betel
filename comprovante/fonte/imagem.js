@@ -31,4 +31,15 @@ function areaUsada(t,w,h){
   const a=lin.findIndex(v=>v>2),b=lin.findLastIndex(v=>v>2),c=col.findIndex(v=>v>2),d=col.findLastIndex(v=>v>2);
   return a<0||c<0?null:{x:c,y:a,w:d-c+1,h:b-a+1};
 }
-if(typeof module!=='undefined')module.exports={pontos,pretoBranco,areaUsada};
+/* Encurta os espaços vazios entre as linhas. Só remove linhas sem nenhuma tinta. */
+function encurtar(t,w,h,maximo){
+  const ficam=[];
+  for(let y=0,v=0;y<h;y++){
+    v=t.subarray(y*w,y*w+w).includes(1)?0:v+1;
+    if(v<=maximo)ficam.push(y);
+  }
+  const r=new Uint8Array(w*ficam.length);
+  ficam.forEach((y,i)=>r.set(t.subarray(y*w,y*w+w),i*w));
+  return{t:r,h:ficam.length};
+}
+if(typeof module!=='undefined')module.exports={pontos,pretoBranco,areaUsada,encurtar};
